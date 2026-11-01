@@ -12,7 +12,14 @@
     cpu: true
     memory: true
     disk: /
-    
+
+# El DAS, que es donde estan las peliculas y las series. El de arriba es la
+# tarjeta del sistema; sin este segundo no se ve cuanto queda para bajar cosas.
+# Necesita el montaje del DAS en homepage/docker-compose.yml.
+- resources:
+    label: HDD
+    disk: /mnt/das
+
 - greeting:
     text_size: xl
     text: "Jero's Dashboard"

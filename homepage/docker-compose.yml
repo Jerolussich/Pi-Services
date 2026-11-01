@@ -27,6 +27,12 @@ services:
       - HOMEPAGE_ALLOWED_HOSTS=homepage.pi,${PI_IP}:3001
     volumes:
       - ./config:/app/config
+      # El DAS, de solo lectura y solo para medir cuanto queda. Sin esto el
+      # contenedor ve unicamente la tarjeta del sistema: el indicador de disco
+      # de la barra superior preguntaba por /mnt/das y no encontraba nada,
+      # porque dentro del contenedor esa carpeta no existe. No lee ni muestra
+      # ningun archivo, solo el espacio total y el libre.
+      - ${DAS_ROOT:-/mnt/das}:/mnt/das:ro
     # En las dos redes: la de siempre, y la de torrents para mostrar el estado
     # y las descargas de qBittorrent.
     networks:
