@@ -108,8 +108,8 @@ Widgets que aparecen en la barra superior:
 |---|---|
 | `search` | Buscador Google |
 | `datetime` | Fecha y hora |
-| `resources` | CPU, RAM y espacio de la tarjeta del sistema |
-| `resources` (HDD) | Espacio usado y libre del DAS (`/mnt/das`) |
+| `resources` (SSD) | CPU, RAM y espacio libre de la tarjeta del sistema |
+| `resources` (HDD) | Espacio libre del DAS (`/mnt/das`), donde están las películas y las series |
 | `greeting` | Texto de bienvenida |
 
 El indicador del HDD necesita que el contenedor vea el DAS: por eso [`docker-compose.yml`](docker-compose.yml) lo monta en `/mnt/das` **de solo lectura**. Sin ese montaje la homepage solo ve la tarjeta del sistema y el indicador queda vacío. No lee ningún archivo, solo pregunta cuánto espacio hay en total y cuánto queda libre.

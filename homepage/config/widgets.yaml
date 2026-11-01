@@ -11,6 +11,7 @@
 - resources:
     cpu: true
     memory: true
+    label: SSD
     disk: /
 
 # El DAS, que es donde estan las peliculas y las series. El de arriba es la
