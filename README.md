@@ -293,16 +293,17 @@ Nunca se commitean, y están en `.gitignore`. Son también **lo primero que hay 
 
 ## 🔄 Lo que corre solo
 
-Cuatro cosas pasan sin que las pidas, y están acá porque son justo las que uno olvida que existen hasta que las necesita.
+Cinco cosas pasan sin que las pidas, y están acá porque son justo las que uno olvida que existen hasta que las necesita.
 
 | | Qué | Cuándo |
 |---|---|---|
 | **Feed** | lo que no merece interrumpirte pero sí recordarse, en `eventos.pi` | siempre |
 | **Respaldo** | [`respaldo.sh`](respaldo.sh) guarda los `.env`, los tokens y todas las bases de datos en `~/respaldos` | todos los días a las 04:00 |
 | **Diagnóstico** | [`diagnostico.sh`](diagnostico.sh) revisa todo, avisa, anota y publica métricas a Grafana. Ver [docs/DIAGNOSTICO.md](docs/DIAGNOSTICO.md) | cada hora |
+| **Disco desconectado** | si el enclosure del DAS se corta y vuelve, `pi-das` lo vuelve a montar y levanta de nuevo lo que lo usaba. Si no queda usable, no levanta nada. Ver [media/DAS.md](media/DAS.md#si-el-disco-se-desconecta) | cada minuto |
 | **Calidad de las descargas** | Recyclarr le aplica a Radarr y Sonarr la guía de TRaSH: qué release elegir dentro de cada calidad. Ver [media/README.md](media/README.md#recyclarr-la-guía-de-trash-aplicada-sola) | todos los días a las 05:00 |
 
-Los timers los instala y los programa el instalador, desde [`systemd/`](systemd/); Recyclarr es un contenedor con su propio programador. Además de esos, según lo que hayas elegido, deja otros: `pi-media` (agrupa los avisos de importaciones, solo con avisos), `pi-cert` (renueva el HTTPS, solo con HTTPS), `pi-upnp` (renueva el permiso del puerto de torrents, solo con UPnP) y `pi-torrent-red`, una tarea de arranque que vuelve a poner las reglas que aíslan a qBittorrent. **Los horarios y los umbrales se cambian en un solo archivo**, [`ajustes.conf`](ajustes.conf), y no adentro de las unidades ni del código.
+Los timers los instala y los programa el instalador, desde [`systemd/`](systemd/); Recyclarr es un contenedor con su propio programador. Además de esos, según lo que hayas elegido, deja otros: `pi-media` (agrupa los avisos de importaciones, solo con avisos), `pi-cert` (renueva el HTTPS, solo con HTTPS), `pi-upnp` (renueva el permiso del puerto de torrents, solo con UPnP), `pi-das` (vuelve a montar el DAS si el disco se corta, solo si hay un DAS) y `pi-torrent-red`, una tarea de arranque que vuelve a poner las reglas que aíslan a qBittorrent. **Los horarios y los umbrales se cambian en un solo archivo**, [`ajustes.conf`](ajustes.conf), y no adentro de las unidades ni del código.
 
 **Una que NO se hace sola: el límite a los logs.** [`docker/daemon.json`](docker/README.md) acota los logs de Docker, que de fábrica no tienen tope y pueden llenar el disco, pero el instalador no lo copia: hay que ponerlo a mano (los dos comandos están en [docker/README.md](docker/README.md)).
 
@@ -392,11 +393,12 @@ pi-services/
 ├── lib/actualizar.sh          ← comparar huellas contra lo publicado
 ├── lib/https.sh               ← el certificado de Tailscale y su renovacion
 ├── lib/discos.sh              ← preparar el disco del DAS: formatear, montar, mergerfs
+├── lib/das_cortes.sh          ← volver a montar el DAS solo si el disco se corta (`pi remontar-das`)
 ├── lib/torrents.sh            ← el puerto de torrents: red aparte, firewall, UPnP y `pi puerto`
 ├── lib/indexers.sh            ← los indexers de Prowlarr que el instalador ofrece, explicados
 ├── lib/subtitulos.sh          ← los proveedores de subtitulos de Bazarr que el instalador ofrece
 ├── motd/                      ← el aviso al entrar por SSH, si hay algo mal
-├── systemd/                   ← los timers y tareas de arranque (pi-upnp solo si elegís UPnP; pi-torrent-red aísla a qBittorrent), que instala el instalador
+├── systemd/                   ← los timers y tareas de arranque (pi-upnp solo si elegís UPnP; pi-torrent-red aísla a qBittorrent; pi-das vuelve a montar el DAS si el disco se corta), que instala el instalador
 ├── docker/                    ← daemon.json, el limite a los logs (se aplica a mano)
 ├── docs/                      ← toda la documentacion transversal (y las capturas en docs/img)
 ├── datos/                     ← se genera sola, no se versiona: feed, estado de los avisos, metricas lentas

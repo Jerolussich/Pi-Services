@@ -60,7 +60,7 @@ El orden es el de las capas: primero lo que, si falla, hace que lo de arriba no 
 | **DNS** | Pi-hole vivo, que **resuelva** de verdad (proceso vivo y servicio útil no son lo mismo), que estén todos los registros `.pi` del Caddyfile, y que escuche en `ALL` si hay Tailscale |
 | **La puerta** | Caddy arriba, sin errores en su log, y que cada nombre del Caddyfile conteste algo distinto de 502 |
 | **Los contenedores** | Los cuatro eslabones, ver abajo |
-| **Multimedia** | Que el DAS esté montado, que qBittorrent siga aislado (red aparte, permisos, regla de UFW, reglas de iptables, solo la carpeta de descargas) y el estado del puerto de torrents, indexers de Prowlarr, que Radarr y Sonarr tengan carpeta raíz, cliente de descargas e indexers, perfil de idiomas de Bazarr, y biblioteca de Jellyfin |
+| **Multimedia** | Que el DAS esté montado (y si no, distingue "el disco está desconectado" de "el montaje quedó apuntando a un disco que ya no existe", que se arregla con `pi remontar-das`), que esté activo el timer que lo vuelve a montar solo, que qBittorrent siga aislado (red aparte, permisos, regla de UFW, reglas de iptables, solo la carpeta de descargas) y el estado del puerto de torrents, indexers de Prowlarr, que Radarr y Sonarr tengan carpeta raíz, cliente de descargas e indexers, perfil de idiomas de Bazarr, y biblioteca de Jellyfin |
 | **Home Assistant** | Que el Bluetooth del equipo ande (`rev_ha_bluetooth`), solo si hay adaptador |
 | **Monitoreo** | Que los objetivos de Prometheus respondan |
 | **Datos personales** | Que los permisos de Fitbit y del correo del banco no hayan vencido: el contenedor corre pero no baja un solo dato |

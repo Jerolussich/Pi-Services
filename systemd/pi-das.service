@@ -1,0 +1,26 @@
+[Unit]
+# Vuelve a montar el DAS cuando el disco se corta y vuelve.
+#
+# Un enclosure USB que se desconecta un momento reaparece con otro nombre (sdb
+# pasa a ser sdc), y lo que quedaba montado apunta a un disco que ya no existe:
+# Jellyfin ve la biblioteca vacia y las descargas fallan, aunque el disco este
+# enchufado y sano. Esto lo detecta, para lo que usa el DAS, lo monta bien y
+# lo levanta de nuevo. Si no queda usable, NO levanta nada: un qBittorrent sin
+# disco escribe en la tarjeta del sistema hasta llenarla.
+#
+# Si el DAS esta bien, termina en una fraccion de segundo y no escribe nada. El
+# timer lo llama cada minuto.
+#
+# __REPO__ y __USUARIO__ los reemplaza el instalador. No se copia a mano.
+Description=Volver a montar el DAS si el disco se corto
+Documentation=file:__REPO__/media/DAS.md
+After=docker.service local-fs.target
+
+[Service]
+Type=oneshot
+User=__USUARIO__
+WorkingDirectory=__REPO__
+ExecStart=__REPO__/pi remontar-das --silencioso
+# Parar contenedores y desmontar un disco muerto puede tardar. Mejor darle
+# tiempo que cortarlo a la mitad, que es justo cuando deja todo a medio montar.
+TimeoutStartSec=600

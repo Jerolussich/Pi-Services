@@ -1,0 +1,19 @@
+[Unit]
+Description=Revisar cada minuto que el disco del DAS siga bien montado
+
+[Timer]
+# Tres minutos despues de prender: el arranque ya monta el disco por su cuenta
+# y no hay nada que revisar antes. Despues, cada minuto. Un corte se arregla
+# solo en dos o tres, que es lo que tarda en reaparecer el disco.
+OnBootSec=3min
+OnUnitActiveSec=1min
+# Mismo caso que pi-upnp.timer: si se prende con la maquina ya andando,
+# OnBootSec ya paso y OnUnitActiveSec no tiene de donde contar. Sin esta
+# linea el temporizador queda "elapsed" y nunca dispara.
+OnActiveSec=1min
+# Sin esto systemd agrupa las ejecuciones dentro de una ventana de un minuto y
+# un revisor "cada minuto" puede terminar corriendo cada dos.
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

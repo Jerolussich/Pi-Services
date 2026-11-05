@@ -57,6 +57,12 @@ GATEWAY="192.168.68.1"
 # shellcheck source=discos.sh
 . "$REPO/lib/discos.sh"
 
+# Que el DAS se recupere solo cuando el enclosure se corta y vuelve. Aparte de
+# discos.sh porque eso es para preparar el disco una vez, y esto corre solo,
+# cada minuto, para siempre.
+# shellcheck source=das_cortes.sh
+. "$REPO/lib/das_cortes.sh"
+
 # Los dos catalogos que antes eran pasos manuales: que indexers cargar y de
 # donde bajar subtitulos. Van aparte por el mismo motivo que los plugins de
 # Jellyfin: son listas curadas con una descripcion por entrada, y eso se lee y
@@ -3766,7 +3772,7 @@ instalar_automatismos() {
     _instalar_si_cambio "$REPO/systemd/pi-services.tmpfiles" /etc/tmpfiles.d/pi-services.conf && cambio=1
     sudo systemd-tmpfiles --create /etc/tmpfiles.d/pi-services.conf >/dev/null 2>&1
 
-    for u in pi-estado pi-respaldo pi-media pi-cert pi-upnp; do
+    for u in pi-estado pi-respaldo pi-media pi-cert pi-upnp pi-das; do
         _instalar_si_cambio "$REPO/systemd/$u.service" "/etc/systemd/system/$u.service" && cambio=1
         _instalar_si_cambio "$REPO/systemd/$u.timer"   "/etc/systemd/system/$u.timer"   && cambio=1
     done
@@ -3819,12 +3825,21 @@ instalar_automatismos() {
         sudo systemctl disable --now pi-upnp.timer >/dev/null 2>&1
     fi
 
+    # El que vuelve a montar el DAS si el disco se corta, solo si hay un DAS
+    # configurado. Sin conjunto en el fstab no hay nada que vigilar.
+    if das_configurado; then
+        sudo systemctl enable --now pi-das.timer >/dev/null 2>&1 && prendidos=$((prendidos+1))
+    else
+        sudo systemctl disable --now pi-das.timer >/dev/null 2>&1
+    fi
+
     if [ "$prendidos" -gt 0 ]; then
         ok "$prendidos $(plural "$prendidos" "tarea programada" "tareas programadas")"
         gris "     diagnostico cada $DIAGNOSTICO_CADA  ·  respaldo a las ${HORA_RESPALDO}:00"
         avisos_configurados && gris "     avisos de peliculas y series cada ${MEDIA_CADA_MIN} min"
         [ -f "$REPO/caddy/extra/tailscale.caddy" ] && gris "     renovacion del certificado HTTPS, los domingos"
         torrent_abierto && torrent_upnp_elegido && gris "     renovacion del permiso UPnP del puerto de torrents, cada media hora"
+        das_configurado && gris "     si el disco del DAS se desconecta y vuelve, se vuelve a montar solo (se revisa cada minuto)"
         gris "     Los horarios se cambian en ${B}ajustes.conf${N} y se aplican al volver a correr esto."
     else
         aviso "No pude programar las tareas automaticas"

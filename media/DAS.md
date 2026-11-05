@@ -156,6 +156,44 @@ Eso es útil justamente el día que falle un disco: sabés exactamente qué perd
 
 ---
 
+## Si el disco se desconecta
+
+Un enclosure USB que se corta un segundo (un cable, un corte de energía del propio enclosure, un roce) desaparece del sistema y **vuelve con otro nombre**: era `sdb`, ahora es `sdc`. Es lo que pasó el 4 de noviembre de 2026, y el síntoma engaña:
+
+- `/mnt/disk1` queda "montado" sobre un disco que ya no existe, y cada lectura da error de entrada/salida.
+- `/mnt/das` se cae y queda como una carpeta común en la tarjeta del sistema.
+- Los contenedores conservan su montaje viejo: Jellyfin ve la biblioteca vacía y las descargas fallan.
+- Antes el diagnóstico decía "no hay disco externo conectado", que es justo lo que **no** pasaba: el disco estaba enchufado y sano (SMART sin errores, sistema de archivos limpio). Mandaba a buscar un problema físico que no existía.
+
+Y no se arreglaba solo: había que desmontar lo viejo, montar el disco de nuevo y reiniciar a mano todo lo que lo usaba.
+
+**Qué hace el repo ahora.** Un timer, `pi-das.timer`, revisa una vez por minuto si algún disco del conjunto quedó montado desde un nombre que ya no es el suyo (se compara por UUID, no por nombre), o con el sistema de archivos apagado por un error. Si el disco está de vuelta:
+
+1. Para los contenedores que tienen montado el DAS, y solo esos.
+2. Desmonta lo viejo y monta el disco de nuevo por UUID, como dice el `fstab`.
+3. Verifica que `/mnt/das` quedó montado, se puede leer y se puede escribir.
+4. Recién ahí levanta de nuevo los contenedores, y deja una línea en el feed y un aviso al celular.
+
+Si el disco todavía no volvió, espera: no hay nada que arreglar hasta que vuelva, y avisa una sola vez. Un corte de este tipo queda resuelto en uno o dos minutos desde que el disco reaparece.
+
+**La regla que importa:** si después de montar el DAS no quedó usable, **los contenedores no se levantan**. Un qBittorrent que arranca sin el disco escribe las descargas en la tarjeta del sistema hasta llenarla, y una tarjeta llena es lo que corrompe el sistema de archivos. Parado es el estado seguro, y el aviso te dice que quedó así.
+
+```bash
+pi remontar-das            # lo revisa, y lo arregla si hace falta
+```
+
+```bash
+pi remontar-das --forzar   # lo remonta aunque esté bien (un par de minutos sin multimedia)
+```
+
+`--forzar` sirve para probar todo el camino sin desenchufar nada, y para refrescar a los contenedores si alguna vez quedaron mirando un montaje viejo.
+
+**Lo que esto no arregla** es la desconexión en sí, que es física. Si se repite, lo que más suele ayudar es enchufar el enclosure directo a la mini PC y no a través de un hub USB, y revisar el cable y la fuente. La gestión de energía del puerto no es la causa: el kernel no lo está suspendiendo. El timer hace que un corte no te deje sin servicio hasta que lo notes, pero un enclosure que se corta seguido es un problema de hardware.
+
+El timer lo instala el instalador junto con los demás, solo si hay un conjunto mergerfs en el `fstab`. El código está en [`lib/das_cortes.sh`](../lib/das_cortes.sh).
+
+---
+
 ## Sobre la falta de redundancia
 
 Con dos discos no hay forma de tener paridad sin resignar capacidad. Si más adelante sumás un tercero, **SnapRAID** encaja bien con mergerfs: usa un disco entero como paridad y te deja recuperar el contenido de cualquiera de los otros. Mientras tanto, asumí que el contenido del DAS es reemplazable, y guardá aparte lo que no lo sea.

@@ -56,7 +56,7 @@ No duplica lógica: resuelve dónde vive el repo, elige el script de siempre y l
 
 Lo instala el instalador como un enlace en `/usr/local/bin`, temprano en el flujo para que siga estando aunque la instalación se corte. Es un enlace y no una copia, así un `git pull` actualiza también el comando.
 
-Hay además tres subcomandos internos que no salen en `pi ayuda` porque no son para tipear: `pi renovar-https` (lo llama el timer `pi-cert`), `pi renovar-puerto` (lo llama `pi-upnp`) y `pi aplicar-red-torrent` (lo llama `pi-torrent-red` al arrancar). Son los únicos que cargan las librerías en vez de delegar en un script.
+Hay además tres subcomandos internos que no salen en `pi ayuda` porque no son para tipear: `pi renovar-https` (lo llama el timer `pi-cert`), `pi renovar-puerto` (lo llama `pi-upnp`) y `pi aplicar-red-torrent` (lo llama `pi-torrent-red` al arrancar). Son los únicos que cargan las librerías en vez de delegar en un script. `pi remontar-das` sí sale en la ayuda, porque también se tipea: lo llama el timer `pi-das` cada minuto y vuelve a montar el DAS si el disco se cortó.
 
 ## Uso diario
 
@@ -164,7 +164,7 @@ El instalador ofrece esto mismo al terminar, justo después de decirte las direc
 
 Hay varias cosas que pasan sin que las pidas, y están acá porque son justamente las que uno olvida que existen hasta que las necesita. Unas corren siempre (el diagnóstico cada hora, el feed, el respaldo y Recyclarr), otras dependen de lo que hayas elegido (los avisos al celular, el certificado HTTPS, el permiso UPnP) y hay una tarea de arranque que no es periódica (`pi-torrent-red`).
 
-Las instala y las programa el instalador, salvo el límite a los logs de Docker, que hoy hay que poner a mano (ver más abajo). Los horarios salen de [`ajustes.conf`](../ajustes.conf), un solo archivo, y no de las unidades de systemd. Los timers son `pi-estado`, `pi-respaldo`, `pi-media` (solo con avisos), `pi-cert` (solo con HTTPS) y `pi-upnp` (solo con UPnP); se ven con `systemctl list-timers 'pi-*'`.
+Las instala y las programa el instalador, salvo el límite a los logs de Docker, que hoy hay que poner a mano (ver más abajo). Los horarios salen de [`ajustes.conf`](../ajustes.conf), un solo archivo, y no de las unidades de systemd. Los timers son `pi-estado`, `pi-respaldo`, `pi-media` (solo con avisos), `pi-cert` (solo con HTTPS), `pi-upnp` (solo con UPnP) y `pi-das` (solo si hay un DAS configurado); se ven con `systemctl list-timers 'pi-*'`.
 
 ### Avisos al celular
 
@@ -227,6 +227,10 @@ Cada hora corre el diagnóstico y deja el resultado en `/run`, que es RAM. Cuand
 ### Renovación del permiso UPnP
 
 Solo si elegiste abrir el puerto de torrents por UPnP. `pi-upnp.timer` le renueva al router el permiso del puerto 6881 cada media hora (el permiso dura una). Si elegís cerrado u otra opción, el instalador lo desactiva. Ver [TORRENTS.md](TORRENTS.md).
+
+### Recuperación del DAS si el disco se corta
+
+Solo si hay un conjunto mergerfs en el `fstab`. `pi-das.timer` revisa cada minuto que el DAS siga bien montado; si el enclosure se desconectó y volvió (con otro nombre, que es lo que hace un disco USB), para lo que lo usa, lo monta bien, verifica y lo levanta de nuevo. Si no queda usable, no levanta nada. La revisión sana tarda menos de 50 milisegundos y no escribe nada. A diferencia de los demás, este horario no sale de `ajustes.conf`: un minuto es lo que hace que un corte dure poco. Ver [../media/DAS.md](../media/DAS.md#si-el-disco-se-desconecta).
 
 ### Aislamiento de qBittorrent al arrancar
 
@@ -302,11 +306,12 @@ pi-services/
 ├── lib/actualizar.sh          ← comparar huellas contra lo publicado
 ├── lib/https.sh               ← el certificado de Tailscale y su renovacion
 ├── lib/discos.sh              ← preparar el disco del DAS: formatear, montar, mergerfs
+├── lib/das_cortes.sh          ← volver a montar el DAS solo si el disco se corta (`pi remontar-das`)
 ├── lib/torrents.sh            ← el puerto de torrents: red aparte, firewall, UPnP y `pi puerto`
 ├── lib/indexers.sh            ← los indexers de Prowlarr que el instalador ofrece, explicados
 ├── lib/subtitulos.sh          ← los proveedores de subtitulos de Bazarr que el instalador ofrece
 ├── motd/                      ← el aviso al entrar por SSH, si hay algo mal
-├── systemd/                   ← los timers y tareas de arranque (pi-upnp solo si elegís UPnP; pi-torrent-red aísla a qBittorrent), que instala el instalador
+├── systemd/                   ← los timers y tareas de arranque (pi-upnp solo si elegís UPnP; pi-torrent-red aísla a qBittorrent; pi-das vuelve a montar el DAS si el disco se corta), que instala el instalador
 ├── docker/                    ← daemon.json, el limite a los logs (se aplica a mano)
 ├── datos/                     ← se genera sola, no se versiona: feed, estado de los avisos, metricas lentas
 │

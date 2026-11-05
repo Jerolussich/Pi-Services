@@ -10,6 +10,7 @@
 #      pi respaldo         guardar lo irrecuperable
 #      pi seguridad        firewall y fail2ban
 #      pi puerto           el puerto de torrents: ver como esta, abrirlo o cerrarlo
+#      pi remontar-das     el disco se desconecto y volvio: volver a montarlo
 #      pi ayuda            esto mismo, con el detalle de cada uno
 #
 #  ── Por que existe ───────────────────────────────────────────────────────────
@@ -55,6 +56,7 @@ ayuda() {
     printf "  ${B}%-12s${N} %s\n" "pi actualizar" "que hay de nuevo, y actualizarlo"
     printf "  ${B}%-12s${N} %s\n" "pi seguridad" "firewall y fail2ban"
     printf "  ${B}%-12s${N} %s\n" "pi puerto"   "el puerto de torrents: ver como esta, abrirlo o cerrarlo"
+    printf "  ${B}%-12s${N} %s\n" "pi remontar-das" "el disco se desconecto y volvio: volver a montarlo"
     echo ""
     echo "  ${G}Cada uno acepta sus propias opciones y se las paso tal cual:${N}"
     printf "  ${G}%-28s %s${N}\n" "pi estado --breve"   "solo lo que esta mal"
@@ -147,6 +149,21 @@ case "$sub" in
         # shellcheck source=lib/comun.sh
         source "$REPO/lib/comun.sh" >/dev/null 2>&1
         torrent_upnp_renovar
+        ;;
+    # Lo llama el timer pi-das cada minuto, y tambien se tipea a mano. Con
+    # --silencioso solo carga la parte liviana (que no depende de nada) y se va
+    # si el DAS esta bien, que es el 99,9% de las veces: cargar el instalador
+    # entero cada minuto para no hacer nada seria un desperdicio.
+    remontar-das)
+        # shellcheck source=lib/das_cortes.sh
+        source "$REPO/lib/das_cortes.sh"
+        if [ "${1:-}" = "--silencioso" ] && ! das_roto; then
+            rm -f /run/pi-services/das-ausente 2>/dev/null
+            exit 0
+        fi
+        # shellcheck source=lib/comun.sh
+        source "$REPO/lib/comun.sh" >/dev/null 2>&1
+        das_remontar "$@"
         ;;
     # Interno: lo llama pi-torrent-red.service al arrancar, para volver a poner
     # las reglas que cierran el acceso de qBittorrent a la red local.

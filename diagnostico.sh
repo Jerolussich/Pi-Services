@@ -532,7 +532,25 @@ rev_media() {
     esta_arriba radarr || esta_arriba jellyfin || return 0
     seccion "Multimedia" "· responde no es lo mismo que puede trabajar"
 
-    if das_montado; then
+    # Distinguir "el disco no esta" de "el disco esta pero el montaje quedo
+    # apuntando a un nombre viejo". Se vio un corte de enclosure que dejaba
+    # todo roto y este chequeo decia "no hay disco externo conectado": el disco
+    # estaba enchufado y sano, y esa frase mandaba a buscar un problema fisico
+    # que no existia. Ver lib/das_cortes.sh.
+    local probs_das; probs_das=$(das_problemas)
+    if [ -n "$probs_das" ] && grep -q '^ausente ' <<<"$probs_das"; then
+        mal "el disco" "el disco del DAS esta desconectado"
+        implica "el montaje de $(das_ruta) apunta a un disco que no esta, y lo que lo usa no ve nada"
+        RAIZ="el disco del DAS esta desconectado"
+        limite "reconectar el disco" \
+            "esta desconectado, y eso es fisico" \
+            "enchufarlo: cuando vuelva se monta solo, en un minuto"
+    elif [ -n "$probs_das" ]; then
+        mal "el disco" "el montaje apunta a un disco que ya no existe"
+        implica "el disco volvio con otro nombre: Jellyfin ve la biblioteca vacia y las descargas fallan"
+        RAIZ="el montaje del DAS quedo apuntando a un disco que ya no existe"
+        arreglo "volver a montar el DAS y reiniciar lo que lo usa" "rep_remontar_das"
+    elif das_montado; then
         bien "el disco" "montado en $(das_ruta), $(das_libre) libres"
     else
         mal "el disco" "no hay disco externo"
@@ -546,6 +564,15 @@ rev_media() {
         limite "montar el disco" \
             "no hay ningun disco externo conectado, y eso es fisico" \
             "conectarlo y seguir media/DAS.md"
+    fi
+
+    # Lo que vuelve a montar el DAS solo. Sin esto, un corte del disco deja todo
+    # roto hasta que alguien lo note. Se instala con el resto de los timers, asi
+    # que falta en instalaciones hechas antes de que existiera.
+    if das_configurado && ! systemctl is-active --quiet pi-das.timer 2>/dev/null; then
+        ojo "recuperacion del DAS" "no esta el temporizador que lo vuelve a montar"
+        implica "si el disco se corta y vuelve, nadie lo monta de nuevo hasta que lo notes"
+        arreglo "instalarlo y activarlo" "rep_activar_pi_das"
     fi
 
     # qBittorrent es el unico contenedor que habla con desconocidos de internet.
@@ -1425,6 +1452,21 @@ rep_pihole_escucha() {
     sudo systemctl restart pihole-FTL >/dev/null 2>&1
     sleep 3
     systemctl is-active pihole-FTL >/dev/null 2>&1
+}
+
+# El disco se corto y volvio: montarlo bien y levantar lo que lo usaba.
+rep_remontar_das() {
+    das_remontar
+    local rc=$?
+    olvidar_estado
+    return $rc
+}
+
+# Instala y prende pi-das.timer. instalar_automatismos es idempotente y solo
+# reescribe lo que cambio.
+rep_activar_pi_das() {
+    instalar_automatismos >/dev/null 2>&1
+    systemctl is-active --quiet pi-das.timer 2>/dev/null
 }
 
 # Pausa sin necesitar la contrasena de la WebUI: se escribe en su

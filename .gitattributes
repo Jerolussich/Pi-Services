@@ -8,6 +8,7 @@
 #
 # Esto lo cierra de una vez y no depende de que nadie configure nada.
 *.sh            text eol=lf
+pi              text eol=lf
 *.service       text eol=lf
 *.timer         text eol=lf
 *.tmpfiles      text eol=lf

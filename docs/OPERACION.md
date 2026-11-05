@@ -204,6 +204,7 @@ df -h /
 | Un contenedor reinicia en bucle | `docker logs --tail 50 <nombre>` |
 | qBittorrent no conecta con pares, o dudás de si el puerto está abierto | `pi puerto`: dice si está abierto, si se ve desde internet y si el aislamiento sigue en pie. Ver [TORRENTS.md](TORRENTS.md) |
 | Disco lleno | `sudo du -xsh /var/log/* \| sort -rh \| head` |
+| Jellyfin ve la biblioteca vacía, o las descargas fallan, y el disco externo está enchufado | El enclosure se desconectó y volvió con otro nombre. Se arregla solo en uno o dos minutos; para hacerlo ya: `pi remontar-das`. Ver [../media/DAS.md](../media/DAS.md#si-el-disco-se-desconecta) |
 
 Antes de cambiar el Caddyfile conviene validarlo, así no te quedás sin HTTP por un error de tipeo:
 
