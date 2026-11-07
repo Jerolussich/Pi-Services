@@ -176,6 +176,10 @@ Y no se arreglaba solo: había que desmontar lo viejo, montar el disco de nuevo 
 
 Si el disco todavía no volvió, espera: no hay nada que arreglar hasta que vuelva, y avisa una sola vez. Un corte de este tipo queda resuelto en uno o dos minutos desde que el disco reaparece.
 
+**Cómo se monta, y por qué importa.** Lo monta a través de la unidad de systemd que genera el `fstab` (`mnt-das.mount`), no con `mount` a secas. Con `mount`, `mergerfs` queda dentro del servicio del timer, y ese servicio, al terminar, hace que systemd mate todo lo que dejó: `/mnt/das` se desmontaba solo unos segundos después de "arreglarse", el timer lo veía roto al minuto siguiente y lo volvía a montar, en bucle, reiniciando Jellyfin, Radarr, Sonarr y qBittorrent cada minuto. Pasó el 7 de noviembre de 2026, a los pocos minutos de desconectar y volver a conectar el disco a propósito. No se vio antes porque las pruebas a mano, por SSH, no tienen ese servicio alrededor.
+
+**El freno.** Si remonta tres veces en diez minutos y el DAS sigue "roto", deja de insistir, lo anota en el feed y avisa al celular una sola vez. Repetirlo cada minuto es peor que el problema, y una cuarta vez no lo arregla. Cuando alguien lo mire: `pi remontar-das --forzar` lo remonta a mano sin freno.
+
 **La regla que importa:** si después de montar el DAS no quedó usable, **los contenedores no se levantan**. Un qBittorrent que arranca sin el disco escribe las descargas en la tarjeta del sistema hasta llenarla, y una tarjeta llena es lo que corrompe el sistema de archivos. Parado es el estado seguro, y el aviso te dice que quedó así.
 
 ```bash

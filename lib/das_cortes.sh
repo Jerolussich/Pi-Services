@@ -127,6 +127,28 @@ das_contenedores_que_lo_usan() {
 
 # ── Recuperarlo ───────────────────────────────────────────────────────────────
 
+# Monta un punto del fstab por su unidad de systemd (mnt-das.mount) y no con
+# `mount` a secas.
+#
+# Con `mount`, mergerfs queda como hijo del proceso que lo lanzo, o sea dentro
+# del servicio pi-das. Ese servicio es un oneshot, y cuando termina systemd
+# mata todo lo que quedo en su cgroup: mergerfs incluido. /mnt/das se
+# desmontaba solo unos segundos despues de "arreglarse", el timer lo veia roto
+# al minuto siguiente, lo volvia a montar, y asi en bucle, reiniciando
+# Jellyfin, Radarr, Sonarr, qBittorrent y el resto cada minuto.
+#
+# Pasaba solo desde el timer: las pruebas a mano, por SSH, no tienen ese
+# servicio alrededor, y ahi mergerfs sobrevive. Por eso no se vio antes.
+#
+# Con la unidad, mergerfs pertenece a mnt-das.mount, que vive aparte. El mount
+# a secas queda de respaldo por si la unidad no existe.
+das_montar_punto() {
+    local punto="$1" unidad
+    unidad=$(systemd-escape -p --suffix=mount "$punto" 2>/dev/null)
+    [ -n "$unidad" ] && sudo systemctl start "$unidad" >/dev/null 2>&1
+    findmnt -rn "$punto" >/dev/null 2>&1 || sudo mount "$punto" >/dev/null 2>&1
+}
+
 # das_remontar [--silencioso] [--forzar]
 #
 # Con --silencioso no dice nada si el DAS esta bien (es lo que usa el timer, una
@@ -136,7 +158,7 @@ das_contenedores_que_lo_usan() {
 # desenchufar nada, y para refrescar a los contenedores si alguna vez quedaron
 # mirando un montaje viejo. Cuesta un par de minutos sin multimedia.
 das_remontar() {
-    local silencioso=0 forzar=0 raiz probs punto uuid usan lock est a
+    local silencioso=0 forzar=0 raiz probs punto uuid usan lock est a ahora registro recientes
     for a in "$@"; do
         case "$a" in
             --silencioso) silencioso=1 ;;
@@ -163,7 +185,7 @@ das_remontar() {
     probs=$(das_problemas)
     [ -z "$probs" ] && [ "$forzar" = "1" ] && probs="forzado $raiz"
     if [ -z "$probs" ]; then
-        rm -f /run/pi-services/das-ausente 2>/dev/null
+        rm -f /run/pi-services/das-ausente /run/pi-services/das-freno 2>/dev/null
         [ "$silencioso" = "1" ] || ok "El DAS esta bien: $raiz montado, $(df -h --output=avail "$raiz" 2>/dev/null | tail -1 | tr -d ' ') libres."
         return 0
     fi
@@ -190,6 +212,26 @@ das_remontar() {
     probs=$(das_problemas)
     [ -z "$probs" ] && [ "$forzar" = "1" ] && probs="forzado $raiz"
     [ -n "$probs" ] || return 0
+
+    # Freno. Si ya remonto tres veces en diez minutos y sigue "roto", una cuarta
+    # no lo arregla: cada vuelta para y reinicia los contenedores, y repetirlo
+    # cada minuto es peor que el problema. Se detiene, avisa una vez, y espera a
+    # que alguien mire. A mano (--forzar) no frena.
+    ahora=$(date +%s)
+    registro=/run/pi-services/das-remontes
+    if [ "$forzar" != "1" ]; then
+        recientes=$(awk -v lim=$((ahora - 600)) '$1 > lim' "$registro" 2>/dev/null | wc -l)
+        if [ "${recientes:-0}" -ge 3 ]; then
+            if [ ! -e /run/pi-services/das-freno ]; then
+                : > /run/pi-services/das-freno
+                evento "disco" "El DAS se remonto 3 veces en 10 minutos y sigue fallando. Dejo de insistir."
+                notificar mal "El DAS no se estabiliza" "Lo remonte 3 veces en 10 minutos y se vuelve a caer. Dejo de insistir para no reiniciar todo en bucle. Mira: pi remontar-das"
+            fi
+            [ "$silencioso" = "1" ] || aviso "Ya lo remonte 3 veces en 10 minutos y sigue fallando; no insisto. Mira ${B}sudo dmesg | tail${N}, y para forzarlo: ${B}pi remontar-das --forzar${N}"
+            return 1
+        fi
+    fi
+    echo "$ahora" >> "$registro" 2>/dev/null
 
     [ "$silencioso" = "1" ] || {
         aviso "El montaje del DAS quedo apuntando a un disco que ya no existe:"
@@ -220,9 +262,9 @@ das_remontar() {
     # Montarlo de nuevo, por UUID, tal como lo dice el fstab.
     while read -r punto uuid; do
         [ -n "$punto" ] || continue
-        sudo mount "$punto" 2>/dev/null
+        das_montar_punto "$punto"
     done < <(das_ramas)
-    sudo mount "$raiz" 2>/dev/null
+    das_montar_punto "$raiz"
 
     # Verificar antes de levantar nada. Esto es lo que impide que qBittorrent
     # arranque y llene la tarjeta del sistema.
@@ -237,7 +279,7 @@ das_remontar() {
 
     # shellcheck disable=SC2086
     [ -z "$usan" ] || $DOCKER start $usan >/dev/null 2>&1
-    rm -f /run/pi-services/das-ausente 2>/dev/null
+    rm -f /run/pi-services/das-ausente /run/pi-services/das-freno 2>/dev/null
 
     evento "disco" "DAS montado de nuevo en $raiz."
     notificar bien "El DAS volvio" "Se desconecto y lo monte de nuevo. Reinicie: ${usan:-nada}."
