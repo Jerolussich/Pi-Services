@@ -1987,7 +1987,36 @@ jf_capacidades_gpu() {
     $DOCKER exec jellyfin /usr/lib/jellyfin-ffmpeg/ffmpeg -v error -init_hw_device opencl=ocl \
         -f lavfi -i nullsrc=s=16x16 -frames:v 1 -f null - >/dev/null 2>&1 && opencl=1
 
-    PERFILES="$perfiles" OPENCL="$opencl" python3 -c '
+    # Dos cosas que un Intel moderno hace con hardware dedicado y Jellyfin trae
+    # apagadas, y que juntas deciden si un 4K HDR se transcodifica holgado o
+    # apenas en tiempo real:
+    #
+    #  - tone mapping VPP: un bloque fijo del chip. El de OpenCL corre sobre las
+    #    unidades de computo de la GPU, las mismas que ya estan decodificando y
+    #    codificando.
+    #  - codificador de bajo consumo (VDEnc): otro bloque fijo, que deja libres
+    #    esas unidades en vez de pelearselas.
+    #
+    # En un N95 con un Remux 4K de Dolby Vision, la diferencia medida fue de
+    # 0,62x (menos que tiempo real, se traba) a 1,16x, con la misma GPU y el
+    # mismo archivo, sin bajar la resolucion.
+    #
+    # Se prueban de verdad. El del tone mapping no necesita un archivo HDR: una
+    # fuente sintetica en p010 declarada como PQ alcanza para que el driver lo
+    # acepte o lo rechace. Y no se asume por tener Intel: una Pi tiene VAAPI
+    # sin ninguna de las dos.
+    local vpp=0 bajo_consumo=0
+    $DOCKER exec jellyfin /usr/lib/jellyfin-ffmpeg/ffmpeg -v error \
+        -init_hw_device vaapi=va:/dev/dri/renderD128 -filter_hw_device va \
+        -f lavfi -i nullsrc=s=1920x1080,format=p010 \
+        -vf "hwupload,setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc,tonemap_vaapi=format=nv12:p=bt709:t=bt709:m=bt709" \
+        -frames:v 2 -f null - >/dev/null 2>&1 && vpp=1
+    $DOCKER exec jellyfin /usr/lib/jellyfin-ffmpeg/ffmpeg -v error \
+        -init_hw_device vaapi=va:/dev/dri/renderD128 -filter_hw_device va \
+        -f lavfi -i nullsrc=s=1280x720,format=nv12 -vf hwupload \
+        -c:v h264_vaapi -low_power 1 -frames:v 5 -f null - >/dev/null 2>&1 && bajo_consumo=1
+
+    PERFILES="$perfiles" OPENCL="$opencl" VPP="$vpp" BAJO_CONSUMO="$bajo_consumo" python3 -c '
 import os, json
 dec = {l.split(":")[0].strip() for l in os.environ["PERFILES"].splitlines() if "VAEntrypointVLD" in l}
 mapa = [("VAProfileH264", "h264"), ("VAProfileHEVC", "hevc"), ("VAProfileMPEG2", "mpeg2video"),
@@ -1999,6 +2028,8 @@ print(json.dumps({
   "EnableDecodingColorDepth10HevcRext": bool(dec & {"VAProfileHEVCMain422_10", "VAProfileHEVCMain444_10"}),
   "EnableDecodingColorDepth12HevcRext": bool(dec & {"VAProfileHEVCMain12", "VAProfileHEVCMain422_12", "VAProfileHEVCMain444_12"}),
   "EnableTonemapping": os.environ["OPENCL"] == "1",
+  "EnableVppTonemapping": os.environ["VPP"] == "1",
+  "EnableIntelLowPowerH264HwEncoder": os.environ["BAJO_CONSUMO"] == "1",
 }))' 2>/dev/null
 }
 
@@ -2355,6 +2386,8 @@ print("si" if all(d.get(k) == v for k, v in q.items()) else "no")' 2>/dev/null)
                 [ "$codifica" = "True" ] && gris "     y codifica por GPU, asi que transcodificar no usa la CPU"
                 echo "$deseado" | grep -q '"EnableTonemapping": true' \
                     && gris "     con tone mapping: el HDR transcodificado se convierte bien a SDR"
+                echo "$deseado" | grep -q '"EnableVppTonemapping": true' \
+                    && gris "     el tone mapping y la codificacion usan los bloques fijos del chip, no sus unidades de computo"
             else
                 aviso "Jellyfin: no pude guardar la configuracion de hardware"
                 pendiente "Revisar la aceleracion por hardware en http://jellyfin.pi, Dashboard, Playback"

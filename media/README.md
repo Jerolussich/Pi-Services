@@ -227,7 +227,7 @@ curl -X POST -H "X-API-KEY: $KEY" --data-urlencode "languages-profiles=$PERFIL" 
 
 ### 5. Jellyfin
 
-En `http://jellyfin.pi`, creá dos bibliotecas: una de **Películas** apuntando a `/media/movies` y otra de **Series** apuntando a `/media/tv`. Es importante que sean dos y con el tipo correcto, porque Jellyfin busca los metadatos de forma distinta para cada una. En `Dashboard → Playback`, activá aceleración por hardware con **VAAPI** y dispositivo `/dev/dri/renderD128`. El instalador lo hace por vos y **no supone qué sabe hacer el chip**: se lo pregunta (`vainfo`) y activa solo los códecs que decodifica, la codificación por hardware solo si existe y el tone mapping del HDR solo si hay OpenCL.
+En `http://jellyfin.pi`, creá dos bibliotecas: una de **Películas** apuntando a `/media/movies` y otra de **Series** apuntando a `/media/tv`. Es importante que sean dos y con el tipo correcto, porque Jellyfin busca los metadatos de forma distinta para cada una. En `Dashboard → Playback`, activá aceleración por hardware con **VAAPI** y dispositivo `/dev/dri/renderD128`. El instalador lo hace por vos y **no supone qué sabe hacer el chip**: se lo pregunta (`vainfo`) y activa solo los códecs que decodifica, la codificación por hardware solo si existe y el tone mapping del HDR solo si hay OpenCL, y los dos bloques de hardware fijo de Intel (tone mapping VPP y codificador de bajo consumo) solo si pasan una prueba real.
 
 Una advertencia concreta sobre el Pi 5: **no tiene codificador de video por hardware**. Decodifica H.264 y HEVC por hardware, pero al codificar usa CPU. Por eso hay que dejar la codificación por hardware **apagada**: si la activás, cada transcodificación falla. En la práctica conviene reproducir en formato nativo y evitar transcodificar. Si tus clientes soportan el códec original, el Pi 5 alcanza de sobra.
 
@@ -414,6 +414,38 @@ El instalador también le pide a Jellyfin que reescanee al importar. Sin eso el 
 Si el gancho se pierde (pasa si alguien recrea el contenedor desde cero), el diagnóstico lo detecta y lo vuelve a poner con `./diagnostico.sh --arreglar`. El detalle está en [../docs/AVISOS.md](../docs/AVISOS.md).
 
 ---
+
+## 4K con Dolby Vision y una tele que no lo reproduce
+
+Si la tele no entiende lo que trae el archivo, Jellyfin transcodifica en vivo, y un 4K es el peor caso. Pasa con los Remux de Blu-ray 4K que traen **Dolby Vision perfil 7** (Jellyfin los marca `DOVIWithEL` o `DOVIWithELHDR10Plus`) y audio **TrueHD/Atmos**: muchos aparatos no lo reproducen directo (el de esta instalación no), y el servidor tiene que convertir el HDR a SDR, recodificar a H.264 y bajar el audio, todo a 24 cuadros por segundo. Lo que sí se reproduce directo (4K SDR, HDR10) no tiene este problema.
+
+Un transcodificado sirve solo si va **más rápido que el video**. A 1,00x justo alcanza, y cualquier tropiezo se ve como bloques cuadrados o cortes en la imagen. En un N95 con un Remux 4K de Dolby Vision, el camino de fábrica de Jellyfin andaba entre **0,9x y 1,07x** reproduciendo de verdad (0,62x en una prueba con otra reproducción en curso): no alcanzaba, o alcanzaba sin margen.
+
+Lo que cambia el instalador, y por qué mejora:
+
+| Ajuste | Qué hace | Por qué ayuda |
+|---|---|---|
+| **Tone mapping VPP** (`EnableVppTonemapping`) | Convierte el HDR a SDR en un bloque fijo del chip | La alternativa, OpenCL, corre sobre las mismas unidades de cómputo de la GPU que ya están decodificando y codificando, y compiten entre sí |
+| **Codificador de bajo consumo** (`EnableIntelLowPowerH264HwEncoder`) | Codifica H.264 en otro bloque fijo (VDEnc) | Deja libres esas unidades de cómputo |
+
+Medido en la mini PC con el mismo archivo, 30 segundos cada prueba y con una reproducción en curso:
+
+| Configuración | Velocidad |
+|---|---|
+| OpenCL, 4K (como venía) | 0,62x |
+| VPP, 4K | 0,77x |
+| VPP + bajo consumo, 4K | 1,16x |
+| OpenCL, 1080p | 1,48x |
+| VPP + bajo consumo, 1080p | 1,75x |
+
+Ya reproduciendo de verdad, con subtítulos pegados, pasó de 0,89x a 1,55x.
+
+**Lo que esto no cambia:** sigue siendo un transcodificado de 4K, y el chip no da para mucho más. Hay dos formas de darle aire:
+
+- **Bajar el límite de calidad en la app de la tele a 1080p.** El servidor hace todo el trabajo en 1080p, que es unas cuatro veces menos píxeles.
+- **Evitar los subtítulos en imagen (PGS).** Obligan a pegarlos sobre el video 4K. Los de texto (SRT) no.
+
+Son dos ajustes de Jellyfin que el instalador prueba antes de activar: se aplican solo si el chip los acepta, así que en una Pi o con otro chip se saltean.
 
 ## Jellyfin 12: lo que cambió y lo que se rompió
 

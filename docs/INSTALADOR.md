@@ -466,7 +466,7 @@ Los demás rompen cosas que después no se parecen en nada a su causa: sin la bi
 
 **Jellyfin se configura entero por sus endpoints `/Startup`**, que no piden autenticación mientras el asistente esté sin terminar. Después de cerrarlo hay que autenticarse para todo lo demás.
 
-**La Pi 5 decodifica por hardware pero no codifica, y un Intel sí.** Por eso el instalador no supone nada: le pregunta al chip con `vainfo` qué decodifica (y activa solo esos códecs, con HEVC de 10 bits si lo hace), si codifica y si hay OpenCL para el tone mapping del HDR. En una Pi 5 la codificación queda apagada, porque encenderla hace fallar cada transcodificación; en una máquina con Quick Sync queda prendida. Y se vuelve a ajustar en cada corrida, así una instalación vieja se corrige sola.
+**La Pi 5 decodifica por hardware pero no codifica, y un Intel sí.** Por eso el instalador no supone nada: le pregunta al chip con `vainfo` qué decodifica (y activa solo esos códecs, con HEVC de 10 bits si lo hace), si codifica, si hay OpenCL para el tone mapping del HDR y si tiene los dos bloques de hardware fijo que lo hacen mucho más barato (el tone mapping VPP y el codificador de bajo consumo; ver [media/README.md](../media/README.md#4k-con-dolby-vision-y-una-tele-que-no-lo-reproduce)). Cada uno se prueba de verdad con ffmpeg antes de activarlo. En una Pi 5 la codificación queda apagada, porque encenderla hace fallar cada transcodificación; en una máquina con Quick Sync queda prendida. Y se vuelve a ajustar en cada corrida, así una instalación vieja se corrige sola.
 
 **Jellyfin necesita las dos bibliotecas, no una.** Con solo la de Películas, Seerr no puede marcar las series como disponibles y te las ofrece para pedir aunque ya las tengas bajadas.
 
