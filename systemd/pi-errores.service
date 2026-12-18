@@ -1,0 +1,20 @@
+[Unit]
+# Copia los errores del sistema a un archivo propio que dura un ano.
+# El journal solo guarda un mes y se recorta por tamano, asi que lo valioso
+# (errores y arranques) se saca de ahi antes de que se vaya.
+#
+# __REPO__ y __USUARIO__ los reemplaza el instalador con los valores reales.
+# Esta unidad NO se copia a mano: se instala con ./instalador.sh.
+Description=Guardar los errores del sistema en un archivo que no se pierde
+
+[Service]
+Type=oneshot
+User=__USUARIO__
+# Crea /var/lib/pi-errores con el dueno correcto. Es una carpeta propia a
+# proposito: StateDirectory le cambia el dueno al que la declara, y no
+# conviene que eso toque /var/lib/pi-services (certificados).
+StateDirectory=pi-errores
+ExecStart=__REPO__/errores.sh /var/lib/pi-errores
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=120

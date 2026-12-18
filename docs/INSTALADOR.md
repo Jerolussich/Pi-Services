@@ -402,7 +402,7 @@ Es la forma normal de usarlo, no una excepción.
 
 | Módulo | Qué levanta |
 |---|---|
-| Base del sistema | zona horaria, chequeo periódico del disco, Docker, `smartmontools` para la salud del disco, y log2ram si arrancás desde una microSD |
+| Base del sistema | zona horaria, chequeo periódico del disco, Docker, `smartmontools` para la salud del disco, log2ram si arrancás desde una microSD, y el tope de los logs (un mes de journal y un año de errores) |
 | Pi-hole | nativo: DNS, listas de bloqueo, y un registro `*.pi` por cada bloque del Caddyfile (hoy 20) |
 | Caddy y Homepage | `caddy`, `homepage` |
 | Monitoreo | `grafana`, `prometheus`, `node-exporter`, `pihole-exporter` |

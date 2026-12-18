@@ -46,14 +46,9 @@ docker inspect <contenedor> -f '{{.HostConfig.LogConfig}}'
 
 ## El otro que crece
 
-El journal de systemd también acumula, y ahí van los errores del kernel. Conviene limitarlo en `/etc/systemd/journald.conf` (esto tampoco lo hace el instalador, se pone a mano):
+El journal de systemd también acumula, y ahí van los errores del kernel. **El instalador ya lo limita**: [`systemd/journald-pi-services.conf`](../systemd/journald-pi-services.conf) le pone un mes de historia y 500 MB de tope, lo que llegue primero (si el diagnóstico avisa que falta, `./diagnostico.sh --arreglar` lo aplica). Los errores y los arranques se guardan aparte un año: ver [Cuánto duran los logs](../docs/MANTENIMIENTO.md#cuánto-duran-los-logs).
 
-```
-SystemMaxUse=100M
-RuntimeMaxUse=50M
-```
-
-Los dos límites juntos, más `log2ram` manteniendo `/var/log` en RAM cuando corrés desde una microSD, cierran las tres vías por las que los logs pueden llenar el disco.
+El límite de Docker de arriba, el tope del journal y la rotación propia de Pi-hole y Caddy cierran las tres vías por las que los logs pueden llenar el disco. `log2ram` es solo para una microSD.
 
 ---
 

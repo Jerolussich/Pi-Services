@@ -188,6 +188,33 @@ La SD se muere por escrituras. Cuantas menos haya, menos ventanas hay para que u
 
 ---
 
+## Cuánto duran los logs
+
+Dos niveles, según el valor de cada log: el ruido dura poco y lo valioso dura un año. Lo instala `./instalador.sh`, y si falta, `./diagnostico.sh --arreglar` lo aplica. El detalle está en [`lib/logs.sh`](../lib/logs.sh).
+
+| Qué | Cuánto se guarda | Dónde |
+|---|---|---|
+| Journal del sistema (todo) | **1 mes** y **500 MB**, lo que llegue primero. Deja siempre 2 GB libres | `journalctl` |
+| **Errores y arranques** | **1 año** (400 días) | `/var/lib/pi-errores/AAAA-MM.log` |
+| Consultas de DNS de Pi-hole | 5 días, las rota Pi-hole solo | `/var/log/pihole/` |
+| Accesos de Caddy | los rota Caddy | `/var/log/caddy/` |
+| `syslog` y `kern.log` | 4 semanas, comprimidos (lo hace Ubuntu de fábrica) | `/var/log/` |
+
+Con solo fecha, un día raro con millones de líneas llena el disco. Con solo tamaño, se borra justo lo viejo que querías conservar. Por eso el journal lleva las dos cosas.
+
+**El archivo de errores.** Una vez por día, y a los tres minutos de cada arranque, [`errores.sh`](../errores.sh) copia ahí los mensajes de error del journal. Pesa unos pocos MB por mes porque el mismo mensaje se guarda una sola vez y se anota cuántas veces más se repitió: un driver de WiFi con problemas escribió 52.000 líneas idénticas en un mes. Cada arranque deja una marca con la última línea del arranque anterior, así que después de un corte de luz sabés a qué hora fue.
+
+```bash
+less /var/lib/pi-errores/$(date +%Y-%m).log
+grep -h ARRANQUE -A1 /var/lib/pi-errores/*.log
+```
+
+**Sin logrotate, a propósito.** Es el que se murió en silencio en marzo. El archivo de errores se recorta solo, con `find`, y no depende de nada que ya haya fallado.
+
+**Sin log2ram en un disco.** Mantiene `/var/log` en RAM y lo vuelca una vez por día, y cuando el log de un día es más grande que el espacio que se le dio, deja de volcar sin avisar. Pasó en la mini PC: todo indica que desde el 8 de noviembre los logs vivían solo en RAM (el log de consultas de un día pesaba 202 MB y los 512 MB no alcanzaban), y el corte de luz se llevó cinco semanas. Ahora el diagnóstico avisa si `log2ram` quedó instalado en un disco.
+
+---
+
 ## Si te quedás sin SSH
 
 El orden que funcionó, del más probable al menos:

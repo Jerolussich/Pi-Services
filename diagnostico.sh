@@ -43,6 +43,7 @@
 # ==============================================================================
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/comun.sh"
+source "$REPO/lib/logs.sh"
 
 MODO_BREVE=0
 MODO_ARREGLAR=0
@@ -276,7 +277,14 @@ rev_equipo() {
         */mmcblk*) raiz_en_tarjeta=1 ;;
     esac
 
-    if systemctl is-active log2ram >/dev/null 2>&1; then
+    if [ "$raiz_en_tarjeta" != "1" ] && systemctl is-enabled log2ram >/dev/null 2>&1; then
+        # Quedo de una mudanza desde la Pi, o se instalo diciendo que si. En un
+        # disco solo molesta, y si falla es peor: deja de volcar a disco sin
+        # avisar y los logs de semanas viven solo en RAM hasta el proximo corte.
+        ojo "log2ram" "instalado en un disco, donde sobra"
+        implica "los logs recientes viven en RAM: un corte de luz se lleva justo los que lo explicaban"
+        arreglo "sacarlo" "rep_sacar_log2ram"
+    elif systemctl is-active log2ram >/dev/null 2>&1; then
         if mountpoint -q /var/log 2>/dev/null; then
             bien "log2ram" "activo, /var/log en RAM"
         else
@@ -293,6 +301,15 @@ rev_equipo() {
             implica "esta instalado y habilitado: le falta un reinicio para arrancar"
     else
         bien "log2ram" "no hace falta, el sistema no arranca de una microSD"
+    fi
+
+    # ── cuanto duran los logs ──
+    if logs_aplicados; then
+        bien "retencion de logs" "journal con tope, errores guardados un ano"
+    else
+        ojo "retencion de logs" "sin tope en el journal o sin archivo de errores"
+        implica "el journal puede crecer sin limite, y los errores viejos se pierden con el"
+        arreglo "aplicarla" "rep_aplicar_logs"
     fi
 }
 
@@ -1316,7 +1333,7 @@ clase_de() {
     case "$1" in
         voltaje|disco|"sistema de archivos"|"el disco"|respaldo|SMART*|disk*) echo datos ;;
         Pi-hole|Caddy|jellyfin|homepage|internet)                             echo caido ;;
-        log2ram|"chequeo del disco"|"ante un error de disco"|firewall|Tailscale|canales|feed|"gancho de media") echo config ;;
+        log2ram|"retencion de logs"|"chequeo del disco"|"ante un error de disco"|firewall|Tailscale|canales|feed|"gancho de media") echo config ;;
         *)                                                                     echo degradado ;;
     esac
 }
@@ -1400,6 +1417,12 @@ rep_liberar_docker() {
 }
 
 rep_activar_fsck() { sudo tune2fs -c 30 "$(findmnt -no SOURCE /)" >/dev/null 2>&1; }
+
+# Los dos juntos: el timer del volcado diario tambien, o el servicio vuelve a
+# aparecer fallando en cada arranque.
+rep_sacar_log2ram() { sudo systemctl disable --now log2ram log2ram-daily.timer >/dev/null 2>&1; }
+
+rep_aplicar_logs() { logs_aplicar >/dev/null 2>&1; }
 
 rep_instalar_smartmontools() {
     sudo apt-get install -y smartmontools >/dev/null 2>&1

@@ -1,0 +1,14 @@
+[Unit]
+Description=Guardar los errores del sistema todos los dias
+
+[Timer]
+# A los tres minutos de arrancar: asi el arranque nuevo queda anotado enseguida,
+# junto con como termino el anterior (apagado normal o corte de luz).
+OnBootSec=3min
+OnCalendar=daily
+# Si la maquina estaba apagada a la hora, corre al volver a encender.
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

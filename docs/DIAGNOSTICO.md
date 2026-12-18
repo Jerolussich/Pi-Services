@@ -55,7 +55,7 @@ El orden es el de las capas: primero lo que, si falla, hace que lo de arriba no 
 
 | Sección | Qué mira |
 |---|---|
-| **El equipo** | Espacio del disco del sistema (ámbar y rojo desde `DISCO_OJO` y `DISCO_MAL`), voltaje (`vcgencmd`, solo en una Pi), temperatura, errores del sistema de archivos y **si crecen** de una corrida a la otra, qué hace ext4 ante un error (`remount-ro`), chequeo periódico del disco cada 30 arranques, y log2ram (solo se reclama si arrancás de una microSD) |
+| **El equipo** | Espacio del disco del sistema (ámbar y rojo desde `DISCO_OJO` y `DISCO_MAL`), voltaje (`vcgencmd`, solo en una Pi), temperatura, errores del sistema de archivos y **si crecen** de una corrida a la otra, qué hace ext4 ante un error (`remount-ro`), chequeo periódico del disco cada 30 arranques, log2ram (solo se reclama si arrancás de una microSD; en un disco avisa si quedó instalado) y la retención de logs |
 | **La línea** | Internet, no las interfaces: latencia y pérdida contra `PING_DESTINO`, con diez paquetes. Se mide contra una IP y no un nombre, para no medir también al DNS |
 | **DNS** | Pi-hole vivo, que **resuelva** de verdad (proceso vivo y servicio útil no son lo mismo), que estén todos los registros `.pi` del Caddyfile, y que escuche en `ALL` si hay Tailscale |
 | **La puerta** | Caddy arriba, sin errores en su log, y que cada nombre del Caddyfile conteste algo distinto de 502 |
@@ -116,7 +116,7 @@ Al final de una corrida completa sale un número de 0 a 100: **verde significa q
 |---|---|---|---|
 | Podés perder datos | voltaje, disco, sistema de archivos, respaldo, SMART | 40 | 10 |
 | Se cayó algo que usás | Pi-hole, Caddy, Jellyfin, homepage, internet | 15 | 5 |
-| Configuración floja | log2ram, chequeo del disco, firewall, Tailscale, canales, feed, gancho de media | 3 | 3 |
+| Configuración floja | log2ram, retención de logs, chequeo del disco, firewall, Tailscale, canales, feed, gancho de media | 3 | 3 |
 | Todo lo demás (degradado) | un 502, reinicios en bucle, un permiso vencido, etc. | 8 | 4 |
 
 Verde desde 90, ámbar hasta 70, rojo abajo. Un solo problema de la primera fila te deja en 60, rojo, sin que se acumule nada más. Más detalle del diseño y de por qué no es un promedio, en [AVISOS.md](AVISOS.md#el-score).

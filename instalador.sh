@@ -14,6 +14,7 @@
 # Todo lo que sabe sobre los servicios vive aparte, para que el diagnostico
 # use exactamente lo mismo. Ver lib/comun.sh.
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/comun.sh"
+source "$REPO/lib/logs.sh"
 
 # ══════════════════════════════════════════════════════════════════════════════
 #  PANTALLAS
@@ -753,6 +754,21 @@ instalar_sistema() {
     fi
 
     configurar_log2ram
+    configurar_logs
+}
+
+# ── cuanto duran los logs ─────────────────────────────────────────────────────
+#
+#  Tope de un mes y 500 MB al journal, y un archivo aparte con los errores y los
+#  arranques que dura un ano. El detalle y el porque, en lib/logs.sh.
+configurar_logs() {
+    echo ""
+    if logs_aplicar; then
+        ok "Logs con fecha de vencimiento: el journal un mes, los errores un ano"
+    else
+        aviso "No pude dejar la retencion de logs"
+        pendiente "Aplicar la retencion de logs:  ./diagnostico.sh --arreglar"
+    fi
 }
 
 # ── log2ram, solo si hay una tarjeta que cuidar ───────────────────────────────
@@ -796,7 +812,7 @@ configurar_log2ram() {
     if [ "$quiere" = "0" ]; then
         if systemctl is-enabled log2ram >/dev/null 2>&1; then
             info "Lo saco, entonces, que en este disco solo molesta."
-            if sudo systemctl disable --now log2ram >/dev/null 2>&1; then
+            if sudo systemctl disable --now log2ram log2ram-daily.timer >/dev/null 2>&1; then
                 ok "log2ram deshabilitado"
             else
                 aviso "No pude deshabilitarlo"

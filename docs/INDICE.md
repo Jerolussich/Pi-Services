@@ -244,7 +244,7 @@ Todos los días a las 5, después del respaldo, Recyclarr lee la guía de TRaSH 
 
 Docker guarda los logs de cada contenedor **sin ningún límite de fábrica**. Un contenedor en bucle de reinicio puede escribir toda la noche y llenar el disco, y un disco lleno corrompe bases de datos al escribir.
 
-El límite está escrito en [`docker/daemon.json`](../docker/daemon.json): 5 MB por archivo, 3 archivos, o sea 15 MB por contenedor y unos 360 MB de techo entre los 24. **Pero el instalador no lo copia**: hay que ponerlo a mano (`sudo cp docker/daemon.json /etc/docker/daemon.json && sudo systemctl restart docker`) y recrear los contenedores para que lo tomen. Lo mismo el tope de 100 MB del journal de systemd, que se configura en `/etc/systemd/journald.conf` y tampoco lo hace el instalador.
+El límite está escrito en [`docker/daemon.json`](../docker/daemon.json): 5 MB por archivo, 3 archivos, o sea 15 MB por contenedor y unos 360 MB de techo entre los 24. **Pero el instalador no lo copia**: hay que ponerlo a mano (`sudo cp docker/daemon.json /etc/docker/daemon.json && sudo systemctl restart docker`) y recrear los contenedores para que lo tomen. El tope del journal de systemd (un mes y 500 MB) sí lo pone el instalador: ver [Cuánto duran los logs](MANTENIMIENTO.md#cuánto-duran-los-logs).
 
 El porqué y los detalles, en [../docker/README.md](../docker/README.md).
 
