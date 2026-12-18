@@ -31,10 +31,27 @@ arranque_actual=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
 
 # Arranque nuevo: se anota cuando empezo y como termino el anterior.
 if [ -n "$arranque_actual" ] && [ "$arranque_actual" != "$(cat "$arranque_guardado" 2>/dev/null)" ]; then
-    {
-        echo "=== ARRANQUE  $(uptime -s 2>/dev/null)  ==="
+    inicio=$(uptime -s 2>/dev/null)
+    # La ultima linea del arranque anterior. Se busca por su identificador, que
+    # esta guardado de la corrida anterior, y no con "journalctl -b -1": cuando
+    # el journal tiene archivos viejos o con la hora corrida, -b -1 puede
+    # senalar al arranque actual y mentir sobre la hora del corte.
+    anterior_id=$(cat "$arranque_guardado" 2>/dev/null | tr -d '-')
+    if [ -n "$anterior_id" ]; then
+        anterior=$(journalctl _BOOT_ID="$anterior_id" -n 1 -o short-iso --no-pager -q 2>/dev/null)
+    else
         anterior=$(journalctl -b -1 -n 1 -o short-iso --no-pager -q 2>/dev/null | grep -v '^-- ')
-        [ -n "$anterior" ] && echo "    el arranque anterior termino con:  $anterior"
+    fi
+    {
+        echo "=== ARRANQUE  $inicio  ==="
+        # Solo vale si es anterior a este arranque; si no, mejor decir que no se sabe.
+        t_ant=$(date -d "${anterior%% *}" +%s 2>/dev/null)
+        t_ini=$(date -d "$inicio" +%s 2>/dev/null)
+        if [ -n "$anterior" ] && [ -n "$t_ant" ] && [ -n "$t_ini" ] && [ "$t_ant" -lt "$t_ini" ]; then
+            echo "    el arranque anterior termino con:  $anterior"
+        else
+            echo "    (no se pudo saber como termino el arranque anterior)"
+        fi
     } >> "$archivo"
     echo "$arranque_actual" > "$arranque_guardado"
 fi
